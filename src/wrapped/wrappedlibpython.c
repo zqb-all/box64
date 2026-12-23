@@ -53,6 +53,7 @@ void py_patch_type(void* type);
 void py_patch_one_method(void* method);
 void py_patch_methods(void* methods);
 void* py_guest_callback(void* fnc, int int_return);
+void* py_guest_atexit(void* fnc);
 void py_type_make_writable(void* type);
 void py_type_fix_offsets(void* type);
 void py_type_prepare_vectorcall(void* type);
@@ -188,6 +189,71 @@ EXPORT void* my_PyType_FromMetaclass(x64emu_t* emu, void* metaclass, void* modul
     return t;
 }
 
+EXPORT void* my_PyCFunction_New(x64emu_t* emu, void* def, void* self)
+{
+    (void)emu;
+    static void* (*real)(void*, void*) = NULL;
+    if(!real) real = (void* (*)(void*, void*))libpy_real("PyCFunction_New");
+    if(def)
+        py_patch_one_method(def);
+    return real(def, self);
+}
+
+EXPORT void* my_PyCFunction_NewEx(x64emu_t* emu, void* def, void* self, void* module)
+{
+    (void)emu;
+    static void* (*real)(void*, void*, void*) = NULL;
+    if(!real) real = (void* (*)(void*, void*, void*))libpy_real("PyCFunction_NewEx");
+    if(def)
+        py_patch_one_method(def);
+    return real(def, self, module);
+}
+
+EXPORT void* my_PyDescr_NewMethod(x64emu_t* emu, void* type, void* def)
+{
+    (void)emu;
+    static void* (*real)(void*, void*) = NULL;
+    if(!real) real = (void* (*)(void*, void*))libpy_real("PyDescr_NewMethod");
+    if(def)
+        py_patch_one_method(def);
+    return real(type, def);
+}
+
+EXPORT void* my_PyDescr_NewClassMethod(x64emu_t* emu, void* type, void* def)
+{
+    (void)emu;
+    static void* (*real)(void*, void*) = NULL;
+    if(!real) real = (void* (*)(void*, void*))libpy_real("PyDescr_NewClassMethod");
+    if(def)
+        py_patch_one_method(def);
+    return real(type, def);
+}
+
+EXPORT int my_PyCapsule_SetDestructor(x64emu_t* emu, void* capsule, void* destructor)
+{
+    (void)emu;
+    static int (*real)(void*, void*) = NULL;
+    if(!real) real = (int (*)(void*, void*))libpy_real("PyCapsule_SetDestructor");
+    return real(capsule, py_guest_callback(destructor, 0));
+}
+
+EXPORT int my_Py_AtExit(x64emu_t* emu, void* func)
+{
+    (void)emu;
+    static int (*real)(void*) = NULL;
+    if(!real) real = (int (*)(void*))libpy_real("Py_AtExit");
+    void* callback = py_guest_atexit(func);
+    return callback ? real(callback) : -1;
+}
+
+EXPORT int my_Py_AddPendingCall(x64emu_t* emu, void* func, void* arg)
+{
+    (void)emu;
+    static int (*real)(void*, void*) = NULL;
+    if(!real) real = (int (*)(void*, void*))libpy_real("Py_AddPendingCall");
+    return real(py_guest_callback(func, 1), arg);
+}
+
 // Patch a heap PyMethodDef before the interpreter takes ownership of it.
 EXPORT void* my_PyCMethod_New(x64emu_t* emu, void* def, void* self, void* module, void* defining_class)
 {
@@ -208,6 +274,24 @@ EXPORT void* my_PyModule_Create2(x64emu_t* emu, void* def, int apiver)
     if(def)
         py_patch_module_def(def);
     return real(def, apiver);
+}
+
+EXPORT int my_PyModule_ExecDef(x64emu_t* emu, void* module, void* def)
+{
+    (void)emu;
+    static int (*real)(void*, void*) = NULL;
+    if(!real) real = (int (*)(void*, void*))libpy_real("PyModule_ExecDef");
+    py_patch_module_def(def);
+    return real(module, def);
+}
+
+EXPORT void* my_PyModule_FromDefAndSpec2(x64emu_t* emu, void* def, void* spec, int apiver)
+{
+    (void)emu;
+    static void* (*real)(void*, void*, int) = NULL;
+    if(!real) real = (void* (*)(void*, void*, int))libpy_real("PyModule_FromDefAndSpec2");
+    py_patch_module_def(def);
+    return real(def, spec, apiver);
 }
 
 // Bridge the native function pointers in an imported C-API capsule.

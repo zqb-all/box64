@@ -25,9 +25,12 @@ typedef void* (*pFpi_t)(void*, int32_t);
 typedef void* (*pFpp_t)(void*, void*);
 typedef int32_t (*iFplp_t)(void*, intptr_t, void*);
 typedef int32_t (*iFpLp_t)(void*, uintptr_t, void*);
+typedef void* (*pFppi_t)(void*, void*, int32_t);
 typedef void* (*pFppp_t)(void*, void*, void*);
+typedef int32_t (*iFpLpp_t)(void*, uintptr_t, void*, void*);
 typedef int32_t (*iFppLL_t)(void*, void*, uintptr_t, uintptr_t);
 typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
+typedef double (*dFdddd_t)(double, double, double, double);
 typedef void* (*pFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFppppp_t)(void*, void*, void*, void*, void*);
 typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
@@ -39,6 +42,7 @@ typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
 	GO(PySys_WriteStderr, vFp_t) \
 	GO(PySys_WriteStdout, vFp_t) \
 	GO(PyType_Ready, iFp_t) \
+	GO(Py_AtExit, iFp_t) \
 	GO(PyComplex_AsCComplex, dFp_t) \
 	GO(PyUnstable_Eval_RequestCodeExtraIndex, lFp_t) \
 	GO(_PyThreadState_UncheckedGet, pFv_t) \
@@ -51,13 +55,19 @@ typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
 	GO(_Py_BuildValue_SizeT, pFp_t) \
 	GO(PyArg_Parse, iFpp_t) \
 	GO(PyArg_ParseTuple, iFpp_t) \
+	GO(PyCapsule_SetDestructor, iFpp_t) \
 	GO(PyModule_AddFunctions, iFpp_t) \
 	GO(PyModule_AddType, iFpp_t) \
+	GO(PyModule_ExecDef, iFpp_t) \
+	GO(Py_AddPendingCall, iFpp_t) \
 	GO(_PyArg_ParseTuple_SizeT, iFpp_t) \
 	GO(PyComplex_FromCComplex, pFdd_t) \
 	GO(PyCapsule_Import, pFpi_t) \
 	GO(PyModule_Create2, pFpi_t) \
+	GO(PyCFunction_New, pFpp_t) \
 	GO(PyCapsule_GetPointer, pFpp_t) \
+	GO(PyDescr_NewClassMethod, pFpp_t) \
+	GO(PyDescr_NewMethod, pFpp_t) \
 	GO(PyErr_Format, pFpp_t) \
 	GO(PyObject_CallFunction, pFpp_t) \
 	GO(PyObject_CallMethodObjArgs, pFpp_t) \
@@ -67,15 +77,22 @@ typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
 	GO(PyErr_ResourceWarning, iFplp_t) \
 	GO(PyErr_WarnFormat, iFplp_t) \
 	GO(PyOS_snprintf, iFpLp_t) \
+	GO(PyModule_FromDefAndSpec2, pFppi_t) \
+	GO(PyCFunction_NewEx, pFppp_t) \
 	GO(PyCapsule_New, pFppp_t) \
+	GO(PyErr_FormatV, pFppp_t) \
 	GO(PyObject_CallMethod, pFppp_t) \
 	GO(PyType_FromModuleAndSpec, pFppp_t) \
+	GO(_PyObject_CallMethod_SizeT, pFppp_t) \
+	GO(PyOS_vsnprintf, iFpLpp_t) \
 	GO(PyArg_UnpackTuple, iFppLL_t) \
 	GO(PyArg_ParseTupleAndKeywords, iFpppp_t) \
 	GO(_PyArg_ParseTupleAndKeywords_SizeT, iFpppp_t) \
+	GO(_Py_c_pow, dFdddd_t) \
 	GO(PyCMethod_New, pFpppp_t) \
 	GO(PyType_FromMetaclass, pFpppp_t) \
 	GO(PyArg_VaParseTupleAndKeywords, iFppppp_t) \
+	GO(_PyArg_VaParseTupleAndKeywords_SizeT, iFppppp_t) \
 	GO(PyErr_WarnExplicitFormat, iFppippp_t)
 
 #endif // __wrappedlibpythonTYPES_H_

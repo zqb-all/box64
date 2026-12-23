@@ -301,6 +301,13 @@ EXPORT void libbox64_patch_module_def(void* def)
     if (libbox64_inited) py_patch_module_def(def);
 }
 
+void py_bridge_callable(void* object, void* method);
+
+EXPORT void libbox64_bridge_py_callable(void* object, void* method)
+{
+    if (libbox64_inited) py_bridge_callable(object, method);
+}
+
 EXPORT const char* libbox64_error(void)
 {
     return libbox64_error_msg;

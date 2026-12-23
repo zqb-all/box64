@@ -216,6 +216,7 @@ typedef enum {
     SIG_PFppi,   // richcmpfunc / fastcall:     PyObject* f(PyObject*, PyObject*, intptr_t)
     SIG_PFppLp,  // vectorcall:                 PyObject* f(PyObject*, PyObject* const*, size_t, PyObject*)
     SIG_IFppv,   // traverseproc:               int  f(PyObject*, visitproc, void*)
+    SIG_VFv,     // Py_AtExit:                   void    f(void)
     SIG_COUNT
 } pysig_t;
 
@@ -248,7 +249,7 @@ static void py_recheck_type(py_object_t* maybe_type)
         return; // not a class object
     if (!(t->tp_flags & PY_TPFLAGS_HEAPTYPE))
         return; // a static type is patched where it is readied
-    void* probe[] = { t->tp_dealloc, t->tp_new, t->tp_init, t->tp_call, t->tp_repr };
+    void* probe[] = { t->tp_dealloc, t->tp_new, t->tp_init, t->tp_call, t->tp_repr, t->tp_vectorcall };
     int guest = 0;
     for (unsigned i = 0; i < sizeof(probe) / sizeof(probe[0]); ++i)
         if (probe[i] && FindElfAddress(my_context, (uintptr_t)probe[i])) {
@@ -263,7 +264,12 @@ static void py_recheck_type(py_object_t* maybe_type)
 #error "libbox64 dynamic trampolines are not implemented for this host"
 #endif
 
-extern const uintptr_t py_tramp_templates[16];
+extern const uintptr_t py_tramp_templates[20];
+
+static void py_dispatch_v(uintptr_t fn)
+{
+    RunFunctionFmt(fn, "");
+}
 
 static void py_dispatch_vp(py_object_t* a, uintptr_t fn)
 {
@@ -287,7 +293,10 @@ static py_object_t* py_dispatch_ppp(py_object_t* a, py_object_t* b, uintptr_t fn
 
 static py_object_t* py_dispatch_pppp(py_object_t* a, py_object_t* b, py_object_t* c, uintptr_t fn)
 {
-    return (py_object_t*)RunFunctionFmt(fn, "ppp", a, b, c);
+    py_object_t* result = (py_object_t*)RunFunctionFmt(fn, "ppp", a, b, c);
+    // A metaclass can install tp_vectorcall after PyType_Ready returns.
+    py_recheck_type(result);
+    return result;
 }
 
 static int py_dispatch_ip(py_object_t* a, uintptr_t fn)
@@ -348,6 +357,7 @@ static const struct {
     int nargs;
     void* fn;
 } py_dispatch[SIG_COUNT] = {
+    [SIG_VFv] = { 0, py_dispatch_v },
     [SIG_VFp] = { 1, py_dispatch_vp },
     [SIG_VFpp] = { 2, py_dispatch_vpp },
     [SIG_PFp] = { 1, py_dispatch_pp },
@@ -374,9 +384,9 @@ typedef struct {
 
 static void py_stub_template(int nargs, py_stub_template_t* t)
 {
-    if (nargs < 1 || nargs > 4)
+    if (nargs < 0 || nargs > 4)
         nargs = 4;
-    const uintptr_t* e = &py_tramp_templates[(nargs - 1) * 4];
+    const uintptr_t* e = &py_tramp_templates[nargs * 4];
     t->start = (const char*)e[0];
     t->end = t->start + e[1];
     t->guest_off = e[2];
@@ -491,6 +501,7 @@ void py_tramp_fini(void)
 static wrapper_t py_wrapper_for(pysig_t sig)
 {
     switch (sig) {
+        case SIG_VFv: return vFv;
         case SIG_VFp: return vFp;
         case SIG_VFpp: return vFpp;
         case SIG_PFp: return pFp;
@@ -718,6 +729,25 @@ static void bridge_slot(void** slot, pysig_t sig)
         addAlternate(*slot, (void*)bridge);
 }
 
+// Cython can call ml_meth and vectorcall without going through a Python API.
+void py_bridge_callable(void* object, void* method)
+{
+    if (!object)
+        return;
+    if (method)
+        bridge_slot(&method, SIG_PFpp);
+    py_type_object_t* type = ((py_object_t*)object)->ob_type;
+    if (!(type->tp_flags & PY_TPFLAGS_HAVE_VECTORCALL) ||
+        type->tp_vectorcall_offset < (intptr_t)sizeof(py_object_t) ||
+        type->tp_vectorcall_offset > type->tp_basicsize - (intptr_t)sizeof(void*))
+        return;
+    void** slot = (void**)((char*)object + type->tp_vectorcall_offset);
+    if (*slot && FindElfAddress(my_context, (uintptr_t)*slot))
+        patch_slot(slot, SIG_PFppLp);
+    else
+        bridge_slot(slot, SIG_PFppLp);
+}
+
 // Function slots in Include/moduleobject.h.
 #define PY_MOD_CREATE_SLOT_ID 1
 #define PY_MOD_EXEC_SLOT_ID 2
@@ -942,16 +972,23 @@ void py_type_prepare_vectorcall(void* type)
     py_type_object_t* t = (py_type_object_t*)type;
     if (!t || !(t->tp_flags & PY_TPFLAGS_HAVE_VECTORCALL) || !t->tp_name)
         return;
-    elfheader_t* owner = FindElfAddress(my_context, (uintptr_t)t);
-    if (!owner)
-        return;
-    const char* name = ElfName(owner);
-    const char* slash = strrchr(name, '/');
-    if (strcmp(slash ? slash + 1 : name, "libtorch_python.so"))
-        return;
-    if (strcmp(t->tp_name, "torch._C._PyObjectDispatchFunc") &&
-        strcmp(t->tp_name, "torch._C._PyObjectRedispatchFunc"))
-        return;
+    // Cython sets vectorcall on each function after allocation. Its tp_call
+    // may itself use PyVectorcall_Call, so adapt the instance before dispatch.
+    int cython = !strncmp(t->tp_name, "_cython_", 8) &&
+                 strstr(t->tp_name, ".cython_function_or_method") &&
+                 FindElfAddress(my_context, (uintptr_t)t->tp_call);
+    if (!cython) {
+        elfheader_t* owner = FindElfAddress(my_context, (uintptr_t)t);
+        if (!owner)
+            return;
+        const char* name = ElfName(owner);
+        const char* slash = strrchr(name, '/');
+        if (strcmp(slash ? slash + 1 : name, "libtorch_python.so"))
+            return;
+        if (strcmp(t->tp_name, "torch._C._PyObjectDispatchFunc") &&
+            strcmp(t->tp_name, "torch._C._PyObjectRedispatchFunc"))
+            return;
+    }
     if (t->tp_vectorcall_offset < (intptr_t)sizeof(py_object_t) ||
         t->tp_vectorcall_offset > t->tp_basicsize - (intptr_t)sizeof(void*))
         return;
@@ -960,7 +997,7 @@ void py_type_prepare_vectorcall(void* type)
         py_vectorcall_call = py_native_symbol("PyVectorcall_Call");
     if (!py_vectorcall_call)
         return;
-    if (t->tp_call != py_vectorcall_call) {
+    if (!cython && t->tp_call != py_vectorcall_call) {
         const char* bridge = getBridgeName(t->tp_call);
         if (!bridge || strcmp(bridge, "PyVectorcall_Call"))
             return;
@@ -1054,6 +1091,7 @@ static void patch_type(py_type_object_t* t)
 {
     if (!t)
         return;
+    py_type_prepare_vectorcall(t);
     bridge_native_type_symbols();
     elfheader_t* saved = default_owner;
     default_owner = FindElfAddress(my_context, (uintptr_t)t);
@@ -1286,6 +1324,20 @@ void* py_guest_callback(void* fnc, int int_return)
     if (!fnc || !FindElfAddress(my_context, (uintptr_t)fnc))
         return fnc;
     return py_tramp(int_return ? SIG_IFp : SIG_VFp, (uintptr_t)fnc);
+}
+
+void* py_guest_atexit(void* fnc)
+{
+    if (!fnc || !FindElfAddress(my_context, (uintptr_t)fnc))
+        return fnc;
+    return py_tramp(SIG_VFv, (uintptr_t)fnc);
+}
+
+void* py_guest_converter(void* fnc)
+{
+    if (!fnc || !FindElfAddress(my_context, (uintptr_t)fnc))
+        return fnc;
+    return py_tramp(SIG_IFpp, (uintptr_t)fnc);
 }
 
 void py_patch_methods(void* methods)

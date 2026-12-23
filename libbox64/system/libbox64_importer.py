@@ -60,6 +60,22 @@ def _module_from_def(ptr, spec):
     return _take_pyobject(addr)
 
 
+def _patch_cython_functions(module):
+    # Cython stores vectorcall on each function instance, outside tp_methods.
+    patch = getattr(libbox64._runtime.lib, "libbox64_bridge_py_callable", None)
+    if patch is None:
+        return
+    def register(obj):
+        if type(obj).__name__ == "cython_function_or_method":
+            patch(obj, None)
+
+    for value in list(vars(module).values()):
+        register(value)
+        if isinstance(value, type):
+            for member in list(vars(value).values()):
+                register(member)
+
+
 class Loader:
     def __init__(self, path):
         self.path = path
@@ -90,6 +106,7 @@ class Loader:
         if api(module, self.module_def) < 0:
             raise ImportError("%s: PyModule_ExecDef failed" % module.__name__)
         self.module_def = None
+        _patch_cython_functions(module)
 
 
 class Finder(importlib.abc.MetaPathFinder):

@@ -1904,6 +1904,7 @@
 #() vFpddpp
 #() vFpliip
 #() vFpluul
+#() vFplpll
 #() vFplplp
 #() vFpLiii
 #() vFpLiiL
@@ -2264,6 +2265,7 @@
 #() UFbuuup
 #() fFlplpl
 #() fFppppL
+#() dFEdddd
 #() dFlplpl
 #() dFppddd
 #() dFppppL
@@ -6688,6 +6690,7 @@ wrappedlibpython:
   - PySys_WriteStdout
 - iFp:
   - PyType_Ready
+  - Py_AtExit
 - dFp:
   - PyComplex_AsCComplex
 - lFp:
@@ -6706,8 +6709,11 @@ wrappedlibpython:
 - iFpp:
   - PyArg_Parse
   - PyArg_ParseTuple
+  - PyCapsule_SetDestructor
   - PyModule_AddFunctions
   - PyModule_AddType
+  - PyModule_ExecDef
+  - Py_AddPendingCall
   - _PyArg_ParseTuple_SizeT
 - pFdd:
   - PyComplex_FromCComplex
@@ -6715,7 +6721,10 @@ wrappedlibpython:
   - PyCapsule_Import
   - PyModule_Create2
 - pFpp:
+  - PyCFunction_New
   - PyCapsule_GetPointer
+  - PyDescr_NewClassMethod
+  - PyDescr_NewMethod
   - PyErr_Format
   - PyObject_CallFunction
   - PyObject_CallMethodObjArgs
@@ -6727,20 +6736,30 @@ wrappedlibpython:
   - PyErr_WarnFormat
 - iFpLp:
   - PyOS_snprintf
+- pFppi:
+  - PyModule_FromDefAndSpec2
 - pFppp:
+  - PyCFunction_NewEx
   - PyCapsule_New
+  - PyErr_FormatV
   - PyObject_CallMethod
   - PyType_FromModuleAndSpec
+  - _PyObject_CallMethod_SizeT
+- iFpLpp:
+  - PyOS_vsnprintf
 - iFppLL:
   - PyArg_UnpackTuple
 - iFpppp:
   - PyArg_ParseTupleAndKeywords
   - _PyArg_ParseTupleAndKeywords_SizeT
+- dFdddd:
+  - _Py_c_pow
 - pFpppp:
   - PyCMethod_New
   - PyType_FromMetaclass
 - iFppppp:
   - PyArg_VaParseTupleAndKeywords
+  - _PyArg_VaParseTupleAndKeywords_SizeT
 - iFppippp:
   - PyErr_WarnExplicitFormat
 wrappedlibresolv:

@@ -96,10 +96,39 @@ def _find_library(path=None):
     return "libbox64.so"
 
 
+def _bridge_native_builtins():
+    """Cython may invoke ml_meth or vectorcall directly on a native callable."""
+    import sys
+    import types
+    register = getattr(_runtime.lib, "libbox64_bridge_py_callable", None)
+    if register is None:
+        return
+    register.argtypes = [ctypes.py_object, ctypes.c_void_p]
+    register.restype = None
+    get_func = ctypes.PYFUNCTYPE(ctypes.c_void_p, ctypes.py_object)(
+        ("PyCFunction_GetFunction", ctypes.pythonapi))
+    get_flags = ctypes.PYFUNCTYPE(ctypes.c_int, ctypes.py_object)(
+        ("PyCFunction_GetFlags", ctypes.pythonapi))
+    # All ordinary Python functions share this vectorcall implementation.
+    register(_bridge_native_builtins, None)
+    # Bound Python methods use a different vectorcall entry point.
+    register(types.MethodType(_bridge_native_builtins, object()), None)
+    seen = set()
+    for module in list(sys.modules.values()):
+        if type(module) is not types.ModuleType:
+            continue
+        for obj in list(vars(module).values()):
+            if type(obj) is types.BuiltinFunctionType and id(obj) not in seen:
+                # Only METH_NOARGS and METH_O have the two-pointer ABI here.
+                register(obj, get_func(obj) if get_flags(obj) & 0x0c else None)
+                seen.add(id(obj))
+
+
 def _install_import_hooks():
     global _hooks_installed
     import libbox64_importer
     import libbox64_ctypes
+    _bridge_native_builtins()
     libbox64_importer.install()
     libbox64_ctypes.install()
     _hooks_installed = True

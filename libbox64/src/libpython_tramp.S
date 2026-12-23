@@ -22,6 +22,7 @@
     py_tramp_##N##_dispatch: .quad 0;                   \
     py_tramp_##N##_end:
 
+PY_TRAMP(0, 0)
 PY_TRAMP(1, 1)
 PY_TRAMP(2, 2)
 PY_TRAMP(3, 3)
@@ -32,6 +33,7 @@ PY_TRAMP(4, 4)
 .globl py_tramp_templates
 .hidden py_tramp_templates
 py_tramp_templates:
+    .quad py_tramp_0_start, py_tramp_0_end - py_tramp_0_start, py_tramp_0_guest - py_tramp_0_start, py_tramp_0_dispatch - py_tramp_0_start
     .quad py_tramp_1_start, py_tramp_1_end - py_tramp_1_start, py_tramp_1_guest - py_tramp_1_start, py_tramp_1_dispatch - py_tramp_1_start
     .quad py_tramp_2_start, py_tramp_2_end - py_tramp_2_start, py_tramp_2_guest - py_tramp_2_start, py_tramp_2_dispatch - py_tramp_2_start
     .quad py_tramp_3_start, py_tramp_3_end - py_tramp_3_start, py_tramp_3_guest - py_tramp_3_start, py_tramp_3_dispatch - py_tramp_3_start
@@ -54,6 +56,7 @@ py_tramp_templates:
     py_tramp_##N##_dispatch: .quad 0;                   \
     py_tramp_##N##_end:
 
+PY_TRAMP(0, 0)
 PY_TRAMP(1, 1)
 PY_TRAMP(2, 2)
 PY_TRAMP(3, 3)
@@ -64,6 +67,7 @@ PY_TRAMP(4, 4)
 .globl py_tramp_templates
 .hidden py_tramp_templates
 py_tramp_templates:
+    .quad py_tramp_0_start, py_tramp_0_end - py_tramp_0_start, py_tramp_0_guest - py_tramp_0_start, py_tramp_0_dispatch - py_tramp_0_start
     .quad py_tramp_1_start, py_tramp_1_end - py_tramp_1_start, py_tramp_1_guest - py_tramp_1_start, py_tramp_1_dispatch - py_tramp_1_start
     .quad py_tramp_2_start, py_tramp_2_end - py_tramp_2_start, py_tramp_2_guest - py_tramp_2_start, py_tramp_2_dispatch - py_tramp_2_start
     .quad py_tramp_3_start, py_tramp_3_end - py_tramp_3_start, py_tramp_3_guest - py_tramp_3_start, py_tramp_3_dispatch - py_tramp_3_start
@@ -85,6 +89,7 @@ py_tramp_templates:
     py_tramp_##N##_dispatch: .dword 0;                                          \
     py_tramp_##N##_end:
 
+PY_TRAMP(0, 4)
 PY_TRAMP(1, 5)
 PY_TRAMP(2, 6)
 PY_TRAMP(3, 7)
@@ -95,6 +100,7 @@ PY_TRAMP(4, 8)
 .globl py_tramp_templates
 .hidden py_tramp_templates
 py_tramp_templates:
+    .dword py_tramp_0_start, py_tramp_0_end - py_tramp_0_start, py_tramp_0_guest - py_tramp_0_start, py_tramp_0_dispatch - py_tramp_0_start
     .dword py_tramp_1_start, py_tramp_1_end - py_tramp_1_start, py_tramp_1_guest - py_tramp_1_start, py_tramp_1_dispatch - py_tramp_1_start
     .dword py_tramp_2_start, py_tramp_2_end - py_tramp_2_start, py_tramp_2_guest - py_tramp_2_start, py_tramp_2_dispatch - py_tramp_2_start
     .dword py_tramp_3_start, py_tramp_3_end - py_tramp_3_start, py_tramp_3_guest - py_tramp_3_start, py_tramp_3_dispatch - py_tramp_3_start

@@ -39,6 +39,8 @@ void* libbox64_bridge_callback(void* callback, const char* signature);
 
 // Patch a PyModuleDef from a multi-phase PyInit_ (PEP 489), call before PyModule_FromDefAndSpec2.
 void libbox64_patch_module_def(void* def);
+// Register native vectorcall and an optional METH_O or METH_NOARGS function.
+void libbox64_bridge_py_callable(void* object, void* method);
 
 // Last error message, never NULL.
 const char* libbox64_error(void);

@@ -313,7 +313,7 @@ EXPORT void* my_PyObject_CallMethodObjArgs(x64emu_t* emu, void* obj, void* name)
     return ret;
 }
 
-static void* py_args_from_va(const char* format, va_list va)
+static void* py_args_from_va(const char* format, va_list va, int size_t_clean)
 {
     static void* (*build)(const char*, va_list) = NULL;
     static void* (*tuple_new)(intptr_t) = NULL;
@@ -331,7 +331,8 @@ static void* py_args_from_va(const char* format, va_list va)
         return NULL;
     if (!format || !*format)
         return tuple_new(0);
-    void* args = build(format, va);
+    void* (*build_size_t)(const char*, va_list) = size_t_clean ? lpx("_Py_VaBuildValue_SizeT") : NULL;
+    void* args = (build_size_t ? build_size_t : build)(format, va);
     if(!args)
         return NULL;
     if(*(void**)((char*)args + 8) != tuple_type) {
@@ -354,7 +355,7 @@ EXPORT void* my_PyObject_CallFunction(x64emu_t* emu, void* callable, void* forma
     if(!callable || !call || !dec_ref)
         return NULL;
     PY_BUILD_VARARGS(2, format);
-    void* args = py_args_from_va((const char*)format, sysv_varargs);
+    void* args = py_args_from_va((const char*)format, sysv_varargs, 0);
     if(!args)
         return NULL;
     void* ret = call(callable, args, NULL);
@@ -362,7 +363,7 @@ EXPORT void* my_PyObject_CallFunction(x64emu_t* emu, void* callable, void* forma
     return ret;
 }
 
-EXPORT void* my_PyObject_CallMethod(x64emu_t* emu, void* obj, void* name, void* format)
+static void* py_call_method(x64emu_t* emu, void* obj, void* name, void* format, int size_t_clean)
 {
     (void)emu;
     static void* (*get_attr)(void*, const char*) = NULL;
@@ -379,7 +380,7 @@ EXPORT void* my_PyObject_CallMethod(x64emu_t* emu, void* obj, void* name, void* 
     void* meth = get_attr(obj, (const char*)name);
     if(!meth)
         return NULL;
-    void* args = py_args_from_va((const char*)format, sysv_varargs);
+    void* args = py_args_from_va((const char*)format, sysv_varargs, size_t_clean);
     if(!args) {
         dec_ref(meth);
         return NULL;
@@ -388,6 +389,16 @@ EXPORT void* my_PyObject_CallMethod(x64emu_t* emu, void* obj, void* name, void* 
     dec_ref(meth);
     dec_ref(args);
     return ret;
+}
+
+EXPORT void* my_PyObject_CallMethod(x64emu_t* emu, void* obj, void* name, void* format)
+{
+    return py_call_method(emu, obj, name, format, 0);
+}
+
+EXPORT void* my__PyObject_CallMethod_SizeT(x64emu_t* emu, void* obj, void* name, void* format)
+{
+    return py_call_method(emu, obj, name, format, 1);
 }
 
 static void* py_unicode_from_format(const char* format, va_list args)
